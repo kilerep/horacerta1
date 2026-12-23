@@ -175,6 +175,14 @@ class ParserDePlanilhaTests(SimpleTestCase):
         self.assertEqual(rows[0]["note"], "manhã")
         self.assertEqual(rows[1]["times"], ["08:00", "11:00"])
 
+    def test_csv_salvo_pelo_excel_com_segundos(self):
+        content = "Data;Entrada 1;Saída 1\n2026-12-05 00:00:00;08:00:00;12:30:00\n"
+        upload = SimpleUploadedFile("h.csv", content.encode("utf-8"), content_type="text/csv")
+        rows, _table = hi.parse_spreadsheet(upload, today=FIXED_TODAY)
+        self.assertEqual(rows[0]["date"], "2026-12-05")
+        self.assertEqual(rows[0]["times"], ["08:00", "12:30"])
+        self.assertEqual(rows[0]["problems"], [])
+
     def test_csv_virgula_em_cp1252(self):
         content = "Data,Entrada 1,Saída 1,Observação\n05/12/2026,08:00,12:00,reunião\n"
         upload = SimpleUploadedFile("h.csv", content.encode("cp1252"), content_type="text/csv")

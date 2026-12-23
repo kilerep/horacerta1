@@ -74,7 +74,8 @@ _ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
 # dd/mm, dd/mm/aa, dd/mm/aaaa (separador / . -). Nao pega pedaco de horario (10:30/11:30).
 _BR_DATE = re.compile(r"(?<![\d:hH])(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{4}|\d{2}))?(?!\d|[:hH]\d)")
 _TOKEN = re.compile(r"[^\s\-–—;,/|]+")
-_TIME_TOKEN = re.compile(r"(\d{1,2})(?:[:h.](\d{2}))?(h|hs|hr|hrs|min)?")
+# 8, 8h, 8h30, 08:00, 08:00h e 08:00:00 (segundos, comum em .csv salvo pelo Excel: ignorados).
+_TIME_TOKEN = re.compile(r"(\d{1,2})(?:[:h.](\d{2})(?::\d{2})?)?(h|hs|hr|hrs|min)?")
 _TIME_4DIGITS = re.compile(r"(\d{2})(\d{2})h?")
 _CONNECTORS = {
     "a", "as", "às", "ate", "até", "e", "das", "da", "de", "do", "dás", "x", "h", "hs", "hr", "hrs",
