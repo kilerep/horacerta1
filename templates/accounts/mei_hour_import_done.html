@@ -1,0 +1,60 @@
+{% extends "accounts/base.html" %}
+{% block title %}Importação de horários{% endblock %}
+{% block page_title %}Importação de horários{% endblock %}
+
+{% block content %}
+  <style>
+    .hd-page{display:grid;gap:14px}
+    .hd-panel{border:1px solid var(--border);border-radius:var(--radius);padding:16px;background:var(--gradient-panel);box-shadow:var(--shadow-soft)}
+    .hd-panel h1{margin:0;font-size:clamp(21px,4vw,28px);line-height:1.15}
+    .hd-panel p{margin:8px 0 0;color:var(--muted);line-height:1.5}
+    .hd-badge{display:inline-flex;margin-top:10px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;border:1px solid var(--success-border);background:var(--success-bg);color:var(--success-text)}
+    .hd-badge.undone{border-color:var(--badge-border);background:var(--badge-bg);color:var(--badge-text)}
+    .hd-days{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+    .hd-days li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid var(--color-border);border-radius:10px;padding:8px 12px;font-variant-numeric:tabular-nums}
+    .hd-days .times{color:var(--muted)}
+    .hd-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+    .hd-undo{border:1px solid var(--warning-border);background:var(--warning-bg);color:var(--warning-text);border-radius:12px;padding:12px;margin-top:12px}
+    .hd-undo p{color:inherit;margin:0 0 10px}
+    @media (max-width:720px){.hd-actions .btn,.hd-undo .btn{width:100%;justify-content:center}}
+  </style>
+  <div class="hd-page">
+    <section class="hd-panel">
+      <h1>Importação para {{ contract.company.name }}</h1>
+      {% if hour_import.status == "CONFIRMED" %}
+        <span class="hd-badge">Salva em {{ hour_import.confirmed_at|date:"d/m/Y H:i" }}</span>
+        <p>{{ hour_import.days_count }} dia(s) e {{ hour_import.punches_count }} horário(s) entraram no seu histórico, de {{ hour_import.first_day|date:"d/m/Y" }} a {{ hour_import.last_day|date:"d/m/Y" }}. Eles aparecem com a indicação “Importado de anotação anterior em {{ hour_import.confirmed_at|date:"d/m/Y" }}” para você e para o cliente, e não podem ser editados.</p>
+        {% if not undo_blocker %}
+          <div class="hd-undo">
+            <p>Algo saiu errado? Você pode desfazer a importação inteira até <strong>{{ undo_deadline|date:"d/m/Y" }} às {{ undo_deadline|date:"H:i" }}</strong>. Depois disso, ou se um relatório incluir esses dias, ela fica travada.</p>
+            <form method="post" action="{% url 'hour_import_undo' hour_import.id %}" onsubmit="return window.confirm('Desfazer a importação inteira? Todos os horários desta importação serão retirados.');">
+              {% csrf_token %}
+              <button class="btn" type="submit">Desfazer importação (até {{ undo_deadline|date:"d/m H:i" }})</button>
+            </form>
+          </div>
+        {% else %}
+          <p>{{ undo_blocker }}</p>
+        {% endif %}
+      {% else %}
+        <span class="hd-badge undone">Desfeita em {{ hour_import.undone_at|date:"d/m/Y H:i" }}</span>
+        <p>Os horários desta importação foram retirados. Se ainda houver dias sem horário, você pode fazer uma nova importação.</p>
+      {% endif %}
+      <div class="hd-actions">
+        <a class="btn primary" href="{% url 'mei_history' %}?contract={{ contract.id }}{% if hour_import.first_day %}&date_from={{ hour_import.first_day|date:'Y-m-d' }}&date_to={{ hour_import.last_day|date:'Y-m-d' }}{% endif %}">Ver no histórico</a>
+        <a class="btn" href="{% url 'hour_import_start' %}?contract={{ contract.id }}">Importar mais dias</a>
+        <a class="btn" href="{% url 'employee_dashboard' %}?contract={{ contract.id }}">Registrar horário de hoje</a>
+      </div>
+    </section>
+
+    {% if days %}
+      <section class="hd-panel">
+        <h2 style="margin:0;font-size:18px;">Dias importados</h2>
+        <ul class="hd-days">
+          {% for day, times in days %}
+            <li><strong>{{ day|date:"d/m/Y" }}</strong><span class="times">{{ times|join:" - " }}</span></li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}
