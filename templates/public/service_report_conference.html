@@ -176,6 +176,7 @@
       gap:10px;
     }
     .value{margin-top:3px;font-weight:700;overflow-wrap:anywhere}
+    .note.imported-note{margin-top:4px;font-size:12px;color:var(--muted)}
     .note{
       margin:0;
       color:var(--text);
@@ -310,6 +311,7 @@
                     <div>
                       <span class="label">Horários</span>
                       <div class="value">{{ day.punch_times|join:", "|default:"-" }}</div>
+                      {% if day.imported_label %}<p class="note imported-note">{{ day.imported_label }}</p>{% endif %}
                     </div>
                     <div>
                       <span class="label">Total do dia</span>

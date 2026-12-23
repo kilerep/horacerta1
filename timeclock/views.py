@@ -27,6 +27,7 @@ from .services import (
     filter_punches_by_period,
     format_hhmm,
     locked_report_for_day,
+    punch_imported_label,
 )
 from .state import contract_operational_q, employee_lifecycle_summary
 
@@ -34,6 +35,14 @@ from .state import contract_operational_q, employee_lifecycle_summary
 
 def _only_employee(user):
     return getattr(user, "role", None) == User.Role.FUNCIONARIO
+
+
+def _csv_safe(value):
+    """Texto que vai para CSV/Excel nunca comeca como formula (=, +, -, @): evita injecao na planilha."""
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", chr(9), chr(13)):
+        return "'" + text
+    return text
 
 
 def _contract_employee_label(contract):
@@ -523,17 +532,18 @@ def export_csv(request):
     header = ["Cliente", "Data"]
     for idx in range(1, max_punches + 1):
         header.append(f"horário {idx}")
-    header.extend(["Total Horas (HH:MM)", "Status"])
+    header.extend(["Total Horas (HH:MM)", "Status", "Origem"])
     writer.writerow(header)
 
     for row in sorted(daily_rows, key=lambda x: x["date"], reverse=True):
         writer.writerow(
             [
-                contract.company.name,
+                _csv_safe(contract.company.name),
                 row["date"].strftime("%d/%m/%Y"),
                 *row["punch_columns"],
                 row["total_hours_hhmm"],
                 row["status"],
+                row.get("imported_label") or "",
             ]
         )
 
@@ -566,7 +576,7 @@ def export_xlsx(request):
     ws = wb.active
     ws.title = "horários"
 
-    headers = ["Prestador", "Cliente", "Data", "Hora"]
+    headers = ["Prestador", "Cliente", "Data", "Hora", "Origem"]
     ws.append(headers)
     for cell in ws[1]:
         cell.font = Font(bold=True)
@@ -575,7 +585,10 @@ def export_xlsx(request):
 
     for punch in punches:
         local_ts = timezone.localtime(punch.timestamp)
-        ws.append([employee_name, contract.company.name, local_ts.date(), local_ts.time()])
+        ws.append([
+            _csv_safe(employee_name), _csv_safe(contract.company.name), local_ts.date(), local_ts.time(),
+            punch_imported_label(punch),
+        ])
 
     for row in ws.iter_rows(min_row=2, max_row=ws.max_row):
         row[2].number_format = "DD/MM/YYYY"
@@ -585,6 +598,7 @@ def export_xlsx(request):
     ws.column_dimensions["B"].width = 28
     ws.column_dimensions["C"].width = 14
     ws.column_dimensions["D"].width = 12
+    ws.column_dimensions["E"].width = 42
 
     daily_rows, _max_cols = build_daily_summary(punches, min_punch_columns=4)
     total_seconds = sum(row["total_seconds"] for row in daily_rows)
@@ -672,13 +686,14 @@ def export_pdf(request):
         rows.append([
             row["date"].strftime("%d/%m/%Y"),
             *row["punch_columns"],
-            "Incompleto" if row["is_incomplete"] else "OK",
+            ("Incompleto" if row["is_incomplete"] else "OK")
+            + (f" - {row['imported_label']}" if row.get("imported_label") else ""),
             row["total_hours_hhmm"],
         ])
 
     date_width = 26 * mm
     total_width = 26 * mm
-    status_width = 26 * mm
+    status_width = (46 if any(row.get("imported_label") for row in daily_rows) else 26) * mm
     usable_width = width - (date_width + total_width + status_width)
     each_punch_width = max(16 * mm, usable_width / max(1, max_punches))
     col_widths = [date_width] + [each_punch_width] * max_punches + [status_width, total_width]

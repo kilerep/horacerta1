@@ -266,6 +266,8 @@
     .hx-empty-days p{margin:0;display:flex;flex-wrap:wrap;gap:6px}
     .hx-empty-days span{padding:3px 8px;border:1px solid var(--color-border);border-radius:999px;font-size:12px;color:var(--color-text-muted);font-variant-numeric:tabular-nums}
     .hx-row-empty td{opacity:.55}
+    .hx-imported{display:block;margin-top:3px;font-size:12px;color:var(--color-text-muted);font-style:italic}
+    .hx-import-link a{color:var(--color-primary);font-weight:800}
     @media (max-width: 900px){
       .mei-history__filters{grid-template-columns:repeat(2,minmax(0,1fr))}
       .mei-history__field:first-child,
@@ -316,6 +318,7 @@
       <div style="margin-top:10px;">
         <a class="btn" href="{% url 'mei_edit_today_punches' %}">Editar horários de hoje</a>
         <p class="mei-history__sub" style="margin-top:8px;">Você só pode editar horários do dia atual. Dias anteriores ficam bloqueados para preservar a segurança dos relatórios.</p>
+        {% if import_url %}<p class="mei-history__sub hx-import-link">Começou a usar o HoraCerta no meio do mês? <a href="{{ import_url }}">Importe os horários que você anotou</a> dos dias anteriores ao primeiro registro.</p>{% endif %}
       </div>
       <form method="get" class="mei-history__filters" data-submit-once="true">
         <div class="mei-history__field">
@@ -417,7 +420,7 @@
                 <tr{% if not row.punches_count %} class="hx-row-empty"{% endif %}>
                   <td>{{ row.date|date:"d/m/Y" }}</td>
                   <td>{{ row.punches_count }}</td>
-                  <td class="mei-history__times">{{ row.punch_times_label }}</td>
+                  <td class="mei-history__times">{{ row.punch_times_label }}{% if row.imported_label %}<span class="hx-imported">{{ row.imported_label }}</span>{% endif %}</td>
                   <td>{{ row.total_hours_hhmm }}</td>
                   <td>{{ row.estimated_value_brl }}</td>
                   <td>
@@ -435,6 +438,7 @@
               <div class="hx-day__main">
                 <strong class="hx-day__date">{{ row.date|date:"D, d/m"|capfirst }}</strong>
                 <span class="hx-day__times">{{ row.punch_times_label }}</span>
+                {% if row.imported_label %}<span class="hx-imported">{{ row.imported_label }}</span>{% endif %}
               </div>
               <div class="hx-day__side">
                 <strong class="hx-day__total">{{ row.total_hours_hhmm }}</strong>
