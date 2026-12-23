@@ -46,6 +46,7 @@ class AllRoutesNoServerErrorTests(TestCase):
             "request_id": None,
             "notification_id": None,
             "token": None,
+            "import_id": w["hour_import"].id,
         }
         if "catalogo/" in route:
             values["item_id"] = w["catalog_item"].id if w["catalog_item"] else None

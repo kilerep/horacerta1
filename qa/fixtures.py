@@ -77,7 +77,17 @@ def build_world():
     if punch is not None:
         correction = PunchCorrectionRequest.objects.filter(contract=contract).first()
 
+    # Importacao de horarios em conferencia (rascunho): cobre as telas de "Importar horarios".
+    from timeclock.models import HourImport
+
+    hour_import = HourImport.objects.create(
+        owner=mei, contract=contract, source=HourImport.Source.TEXT, raw_text="01/12 08:00 12:00",
+        rows=[{"line": 1, "source": "01/12 08:00 12:00", "date": "", "times": ["08:00", "12:00"],
+               "note": "", "problems": ["Data não reconhecida."], "warnings": []}],
+    )
+
     return {
+        "hour_import": hour_import,
         "mei": mei,
         "company_user": company_user,
         "staff": staff,
