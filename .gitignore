@@ -43,4 +43,4 @@ id_rsa.pub
 # Local backups / dumps
 *.sqlite3
 *.dump
-*.sql
+*.sqlteste-importacao/

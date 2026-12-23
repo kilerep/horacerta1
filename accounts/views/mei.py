@@ -1067,6 +1067,36 @@ def mei_client_edit(request, contract_id):
 
 
 @login_required
+def mei_client_delete(request, contract_id):
+    """Excluir cliente: sem registros, confirmacao simples; com registros, digitar o nome do cliente."""
+    from accounts.client_delete import client_usage, delete_client, has_records
+
+    denied = _redirect_if_not_mei(request)
+    if denied:
+        return denied
+    contract = get_object_or_404(
+        mei_contracts_for_user(request.user, include_inactive_contracts=True).select_related("company"),
+        id=contract_id,
+    )
+    usage = client_usage(contract)
+    needs_name = has_records(usage)
+    error = ""
+    if request.method == "POST":
+        typed = " ".join((request.POST.get("confirm_name") or "").split()).casefold()
+        if needs_name and typed != " ".join(contract.company.name.split()).casefold():
+            error = "Digite o nome do cliente exatamente como aparece acima para confirmar."
+        else:
+            name = contract.company.name
+            delete_client(contract, request.user)
+            messages.success(request, f"Cliente \"{name}\" excluído.")
+            return redirect("mei_contract")
+    return render(request, "accounts/mei_client_delete.html", {
+        "contract": contract, "usage": usage, "needs_name": needs_name, "error": error,
+        "title": "Excluir cliente",
+    })
+
+
+@login_required
 def mei_reports(request):
     denied = _redirect_if_not_mei(request)
     if denied:
