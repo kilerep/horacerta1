@@ -170,6 +170,15 @@ class Punch(models.Model):
     qr_confirmed_at = models.DateTimeField(null=True, blank=True)
     confidence_checked_at = models.DateTimeField(null=True, blank=True)
     audit_payload = models.JSONField(default=dict, blank=True)
+    # Horario trazido pela "Importar horarios" de primeiro uso (anotacao anterior em papel/celular).
+    # Nulo para tudo que foi registrado no proprio sistema.
+    hour_import = models.ForeignKey(
+        "HourImport",
+        on_delete=models.PROTECT,
+        related_name="punches",
+        null=True,
+        blank=True,
+    )
     is_cancelled = models.BooleanField(default=False)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     cancelled_by = models.ForeignKey(
@@ -229,6 +238,75 @@ class Punch(models.Model):
         if self.validation_method == self.ValidationMethod.PRESENTIAL_QR_PENDING:
             return "QR presencial (pendente)"
         return "Livre"
+
+    @property
+    def imported_label(self):
+        """Texto discreto mostrado ao prestador e ao cliente para horario importado ("" se nao for)."""
+        if not self.hour_import_id:
+            return ""
+        return imported_label_for((self.audit_payload or {}).get("imported_on"))
+
+
+def imported_label_for(imported_on_iso):
+    """'Importado de anotação anterior em dd/mm/aaaa' a partir da data ISO gravada no horario."""
+    try:
+        imported_on = datetime.strptime(str(imported_on_iso or ""), "%Y-%m-%d").date()
+    except ValueError:
+        return "Importado de anotação anterior"
+    return f"Importado de anotação anterior em {imported_on:%d/%m/%Y}"
+
+
+class HourImport(models.Model):
+    """Importacao de horarios de primeiro uso: o prestador traz o que anotou (papel, celular,
+    planilha) dos dias anteriores ao inicio do uso do sistema. Fica em rascunho ate conferir a
+    previa; depois de confirmada nao se edita, so pode ser desfeita inteira em ate 24 horas."""
+
+    UNDO_WINDOW_HOURS = 24
+
+    class Source(models.TextChoices):
+        SPREADSHEET = "SPREADSHEET", "Planilha"
+        TEXT = "TEXT", "Texto colado"
+        PHOTO = "PHOTO", "Foto do papel"
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Em conferência"
+        CONFIRMED = "CONFIRMED", "Confirmada"
+        UNDONE = "UNDONE", "Desfeita"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="hour_imports")
+    contract = models.ForeignKey(Contract, on_delete=models.PROTECT, related_name="hour_imports")
+    source = models.CharField(max_length=20, choices=Source.choices)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    # Texto colado ou extraido (planilha/foto), limitado. A imagem da foto nunca e guardada.
+    raw_text = models.TextField(blank=True, default="")
+    filename = models.CharField(max_length=255, blank=True, default="")
+    # Linhas da previa enquanto em conferencia: [{"date": "AAAA-MM-DD"|"", "times": ["08:00"], "note": "", ...}]
+    rows = models.JSONField(default=list, blank=True)
+    days_count = models.PositiveIntegerField(default=0)
+    punches_count = models.PositiveIntegerField(default=0)
+    first_day = models.DateField(null=True, blank=True)
+    last_day = models.DateField(null=True, blank=True)
+    # Inicio do atendimento antes da confirmacao, quando a importacao o adiantou (para desfazer).
+    previous_start_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    undone_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["owner", "-created_at"]), models.Index(fields=["contract", "status"])]
+
+    def __str__(self):
+        return f"HourImport<{self.id}> {self.get_status_display()} {self.contract_id}"
+
+    @property
+    def undo_deadline(self):
+        if not self.confirmed_at:
+            return None
+        from datetime import timedelta
+
+        return self.confirmed_at + timedelta(hours=self.UNDO_WINDOW_HOURS)
 
 
 class PunchCorrectionLog(models.Model):

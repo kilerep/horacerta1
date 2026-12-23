@@ -91,6 +91,15 @@ def filter_punches_by_period(base_qs, date_from_raw, date_to_raw, field_name="ti
     return base_qs, date_from, date_to
 
 
+def punch_imported_label(punch):
+    """'Importado de anotação anterior em dd/mm/aaaa' para horario trazido pela importacao; senao ''."""
+    if not getattr(punch, "hour_import_id", None):
+        return ""
+    from .models import imported_label_for
+
+    return imported_label_for((getattr(punch, "audit_payload", None) or {}).get("imported_on"))
+
+
 def build_daily_summary(punches, min_punch_columns=4):
     by_day = {}
     for punch in punches:
@@ -98,7 +107,7 @@ def build_daily_summary(punches, min_punch_columns=4):
             continue
         local_ts = timezone.localtime(punch.timestamp)
         day = local_ts.date()
-        by_day.setdefault(day, []).append({"local_ts": local_ts})
+        by_day.setdefault(day, []).append({"local_ts": local_ts, "imported_label": punch_imported_label(punch)})
 
     rows = []
     max_columns = min_punch_columns
@@ -118,6 +127,7 @@ def build_daily_summary(punches, min_punch_columns=4):
                 "total_hours_hhmm": format_hhmm(total_seconds),
                 "status": "INCOMPLETO" if is_incomplete else "OK",
                 "is_incomplete": is_incomplete,
+                "imported_label": next((item["imported_label"] for item in points if item["imported_label"]), ""),
             }
         )
 

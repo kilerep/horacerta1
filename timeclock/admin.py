@@ -1,5 +1,5 @@
 ﻿from django.contrib import admin
-from .models import Contract, Punch, PunchCorrectionLog, PunchCorrectionRequest, ServiceReport, WorkdayChangeLog
+from .models import Contract, HourImport, Punch, PunchCorrectionLog, PunchCorrectionRequest, ServiceReport, WorkdayChangeLog
 
 
 @admin.register(Contract)
@@ -80,4 +80,15 @@ class ServiceReportAdmin(admin.ModelAdmin):
         "conference_revoked_at",
         "created_at",
         "updated_at",
+    )
+
+
+@admin.register(HourImport)
+class HourImportAdmin(admin.ModelAdmin):
+    list_display = ("contract", "owner", "source", "status", "days_count", "punches_count", "created_at", "confirmed_at")
+    list_filter = ("status", "source")
+    search_fields = ("contract__company__name", "owner__email")
+    readonly_fields = (
+        "owner", "contract", "source", "status", "raw_text", "filename", "rows", "days_count", "punches_count",
+        "first_day", "last_day", "previous_start_date", "created_at", "confirmed_at", "undone_at",
     )
