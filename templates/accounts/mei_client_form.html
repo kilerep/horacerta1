@@ -69,7 +69,7 @@
         <a class="btn" href="{% url 'mei_contract' %}">Voltar</a>
       </header>
 
-      <form method="post" novalidate>
+      <form method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
         {% if form.non_field_errors %}
           <div class="client-form-error">{{ form.non_field_errors }}</div>
@@ -90,6 +90,7 @@
           <div class="client-form-field">
             {{ form.start_date.label_tag }}
             {{ form.start_date }}
+            {% if mode == "create" %}<small class="client-form-hint">Já atende este cliente e vai importar horas anotadas? Pode deixar a data de hoje: ao salvar a importação, o início passa para o primeiro dia importado.</small>{% endif %}
             {% for error in form.start_date.errors %}<span class="client-form-error">{{ error }}</span>{% endfor %}
           </div>
           <div class="client-form-field full">
@@ -130,6 +131,16 @@
             </div>
           </div>
         </details>
+
+        {% if mode == "create" %}
+          <details class="client-form-more client-form-import"{% if import_open %} open{% endif %}>
+            <summary>Já trabalha para este cliente? Importe as horas que você anotou (opcional)</summary>
+            <p class="client-form-hint" style="margin:0 0 10px;">Traga os horários dos dias anteriores ao primeiro registro no HoraCerta (até 62 dias). Ao salvar o cliente, você confere cada dia numa prévia antes de gravar.</p>
+            {% if import_error %}<p class="client-form-error" role="alert">{{ import_error }}</p>{% endif %}
+            {% if import_file_lost %}<p class="client-form-error" role="alert">Por segurança, o navegador não guarda o arquivo enviado quando o cadastro precisa de correção. Escolha o arquivo ou a foto de novo antes de salvar.</p>{% endif %}
+            {% include "accounts/components/_hour_import_inputs.html" %}
+          </details>
+        {% endif %}
 
         <footer class="client-form-actions">
           <button class="btn primary" type="submit">Salvar cliente</button>

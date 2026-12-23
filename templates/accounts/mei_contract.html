@@ -233,7 +233,7 @@
                         <div class="client-detail-item"><span>Nome</span><strong>{{ company.name }}</strong></div>
                         <div class="client-detail-item"><span>Status</span><strong>{{ row.status.label }}</strong></div>
                         <div class="client-detail-item"><span>Valor/hora</span><strong>{% if contract.hourly_rate %}R$ {{ contract.hourly_rate }}/h{% else %}Não definido{% endif %}</strong></div>
-                        <div class="client-detail-item"><span>Data de início</span><strong>{{ contract.start_date|date:"d/m/Y"|default:"-" }}</strong></div>
+                        <div class="client-detail-item"><span>Início do atendimento</span><strong>{{ contract.start_date|date:"d/m/Y"|default:"-" }}</strong></div>
                         <div class="client-detail-item"><span>Período de fechamento</span><strong>{{ contract.get_closure_type_display }}</strong></div>
                         {% if company.contact_name %}<div class="client-detail-item"><span>Contato</span><strong>{{ company.contact_name }}</strong></div>{% endif %}
                         {% if company.whatsapp or company.phone %}<div class="client-detail-item"><span>WhatsApp</span><strong>{{ company.whatsapp|default:company.phone }}</strong></div>{% endif %}
@@ -273,6 +273,7 @@
                   <div class="client-actions client-actions--detail">
                     <a class="btn" href="{{ row.edit_url }}">Editar cliente</a>
                     <a class="btn" href="{{ row.history_url }}">Ver histórico</a>
+                    {% if row.import_url %}<a class="btn" href="{{ row.import_url }}">Importar horários anotados</a>{% endif %}
                     <a class="btn" href="{{ row.services_url }}">Ver serviços deste cliente</a>
                     <a class="btn" href="{{ row.new_service_url }}">Novo serviço para este cliente</a>
                     <button

@@ -1,0 +1,106 @@
+{% extends "accounts/base.html" %}
+{% block title %}Importar horários{% endblock %}
+{% block page_title %}Importar horários{% endblock %}
+
+{% block content %}
+  <style>
+    .hi-page{display:grid;gap:14px}
+    .hi-panel{border:1px solid var(--border);border-radius:var(--radius);padding:16px;background:var(--gradient-panel);box-shadow:var(--shadow-soft)}
+    .hi-head h1{margin:0;font-size:clamp(22px,4vw,30px);line-height:1.1}
+    .hi-head p{margin:8px 0 0;color:var(--muted);max-width:720px;line-height:1.5}
+    .hi-steps{margin:12px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .hi-steps li{border:1px solid var(--color-border);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4;color:var(--muted)}
+    .hi-steps strong{display:block;color:var(--color-text-strong);font-size:14px}
+    .hi-field{display:grid;gap:6px;margin-bottom:12px}
+    .hi-field label{font-size:12px;font-weight:900;color:var(--color-text-strong)}
+    .hi-field select{width:100%;border:1px solid var(--field-border);border-radius:12px;padding:11px 12px;background:var(--field-bg);color:var(--text);font:inherit}
+    .hi-window{font-size:13px;color:var(--muted);line-height:1.45}
+    .hi-window strong{color:var(--color-text-strong)}
+    .hi-error{border:1px solid var(--danger-border);background:var(--danger-bg);color:var(--danger-text);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+    .hi-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+    .hi-list{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+    .hi-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--color-border);border-radius:12px;padding:10px 12px}
+    .hi-list .meta{color:var(--muted);font-size:13px}
+    .hi-badge{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;border:1px solid var(--badge-border);background:var(--badge-bg);color:var(--badge-text)}
+    .hi-badge.ok{border-color:var(--success-border);background:var(--success-bg);color:var(--success-text)}
+    .hi-badge.warn{border-color:var(--warning-border);background:var(--warning-bg);color:var(--warning-text)}
+    @media (max-width:720px){.hi-steps{grid-template-columns:1fr}.hi-actions .btn{width:100%;justify-content:center}}
+  </style>
+
+  <div class="hi-page">
+    <section class="hi-panel hi-head">
+      <h1>Importar horários</h1>
+      <p>Começou a usar o HoraCerta no meio do mês? Traga os horários que você anotou no papel ou no celular dos dias anteriores ao seu primeiro registro. Você confere tudo numa prévia antes de salvar.</p>
+      <ol class="hi-steps">
+        <li><strong>1. Envie</strong>Cole o texto, envie a planilha{% if photo_enabled %} ou a foto do papel{% endif %}.</li>
+        <li><strong>2. Confira</strong>Corrija ou remova dias na prévia. Nada é salvo antes disso.</li>
+        <li><strong>3. Salve</strong>Os dias entram no histórico com a indicação de importados. Depois de salvos, não podem ser editados; a importação inteira pode ser desfeita em até 24 horas.</li>
+      </ol>
+    </section>
+
+    {% if not contracts %}
+      <section class="hi-panel">
+        <p class="hi-window">Cadastre o cliente primeiro. No cadastro do cliente você já pode importar as horas anotadas.</p>
+        <div class="hi-actions"><a class="btn primary" href="{% url 'mei_client_create' %}">Adicionar cliente</a></div>
+      </section>
+    {% else %}
+      <section class="hi-panel">
+        <form method="post" enctype="multipart/form-data" data-submit-once="true">
+          {% csrf_token %}
+          {% if error %}<div class="hi-error" role="alert">{{ error }}</div>{% endif %}
+          <div class="hi-field">
+            <label for="hi-contract">Cliente</label>
+            <select id="hi-contract" name="contract" required>
+              {% for item in window_rows %}
+                <option value="{{ item.contract.id }}" {% if selected_contract and item.contract.id == selected_contract.id %}selected{% endif %}>{{ item.contract.company.name }}</option>
+              {% endfor %}
+            </select>
+            {% for item in window_rows %}
+              <p class="hi-window" data-hi-window="{{ item.contract.id }}"{% if selected_contract and item.contract.id != selected_contract.id %} hidden{% endif %}>
+                {% if item.open %}
+                  Dias que podem entrar para <strong>{{ item.contract.company.name }}</strong>: de <strong>{{ item.window.floor|date:"d/m/Y" }}</strong> a <strong>{{ item.window.ceiling|date:"d/m/Y" }}</strong>, só os que ainda estão sem horário.
+                {% else %}
+                  Não há dias sem horário para importar em <strong>{{ item.contract.company.name }}</strong>. A importação vale só para os dias anteriores ao primeiro registro, até {{ max_days_back }} dias atrás.
+                {% endif %}
+              </p>
+            {% endfor %}
+          </div>
+          {% include "accounts/components/_hour_import_inputs.html" %}
+          <div class="hi-actions">
+            <button class="btn primary" type="submit" data-loading-text="Lendo os horários...">Ver prévia</button>
+            <a class="btn" href="{% url 'mei_history' %}">Voltar ao histórico</a>
+          </div>
+        </form>
+      </section>
+    {% endif %}
+
+    {% if imports %}
+      <section class="hi-panel">
+        <h2 style="margin:0;font-size:18px;">Suas importações</h2>
+        <ul class="hi-list">
+          {% for item in imports %}
+            <li>
+              <div>
+                <strong>{{ item.contract.company.name }}</strong>
+                <div class="meta">{{ item.get_source_display }} · criada em {{ item.created_at|date:"d/m/Y H:i" }}{% if item.days_count %} · {{ item.days_count }} dia(s), {{ item.punches_count }} horário(s){% endif %}</div>
+              </div>
+              <span class="hi-badge{% if item.status == 'CONFIRMED' %} ok{% elif item.status == 'DRAFT' %} warn{% endif %}">{{ item.get_status_display }}</span>
+              <a class="btn" href="{% url 'hour_import_preview' item.id %}">{% if item.status == 'DRAFT' %}Continuar conferência{% else %}Ver{% endif %}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </div>
+  <script>
+    (function () {
+      var select = document.getElementById("hi-contract");
+      if (!select) return;
+      select.addEventListener("change", function () {
+        document.querySelectorAll("[data-hi-window]").forEach(function (node) {
+          node.hidden = node.getAttribute("data-hi-window") !== select.value;
+        });
+      });
+    })();
+  </script>
+{% endblock %}

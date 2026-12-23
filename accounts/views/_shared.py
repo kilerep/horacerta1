@@ -79,6 +79,7 @@ from timeclock.services import (
     compute_day_total,
     filter_punches_by_period,
     format_hhmm,
+    punch_imported_label,
     report_locks_day,
     restore_punch,
 )
@@ -833,6 +834,10 @@ def _build_service_report_payload(contract, date_from, date_to):
                 "manual_count": day_manual_count,
                 "notes": day_notes,
                 "day_off": days_off.get(current_day, ""),
+                # Horarios trazidos pela "Importar horarios" (anotacao anterior): o cliente tambem ve.
+                "imported_label": next(
+                    (label for label in (punch_imported_label(item) for item in day_punches) if label), ""
+                ),
             }
         )
         current_day += timedelta(days=1)
@@ -1391,7 +1396,7 @@ def _service_report_pdf_response(report):
         rows.append([
             day.get("date_label") or "-",
             ", ".join(day.get("punch_times") or []) or "-",
-            "; ".join(day.get("notes") or []) or "",
+            "; ".join([*([day["imported_label"]] if day.get("imported_label") else []), *(day.get("notes") or [])]),
             "Incompleto" if incomplete else (day_off.split(" · ")[0] if day_off and not day.get("punch_times") else "OK"),
             day.get("total_hours") or "-",
         ])
@@ -1466,7 +1471,8 @@ def _service_report_xlsx_response(report):
                 ", ".join(punch_times) or "-",
                 day.get("total_hours") or "-",
                 status_label,
-                "; ".join(day.get("notes") or []) or "-",
+                "; ".join([*([day["imported_label"]] if day.get("imported_label") else []), *(day.get("notes") or [])])
+                or "-",
             ]
         )
     if not day_rows:

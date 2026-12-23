@@ -799,7 +799,7 @@ class MEIClientForm(forms.Form):
         widget=forms.NumberInput(attrs={"step": "0.01", "min": "0.01", "placeholder": "Ex.: 95.00"}),
     )
     start_date = forms.DateField(
-        label="Data de início",
+        label="Início do atendimento",
         # format ISO: <input type="date"> so mostra o valor inicial nesse formato.
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )

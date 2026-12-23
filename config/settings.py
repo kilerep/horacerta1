@@ -54,6 +54,13 @@ VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "").strip()
 VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "https://horacertagestao.com.br").strip()
 ALLOW_DEBUG_IN_REMOTE = _env_bool("ALLOW_DEBUG_IN_REMOTE", False)
 
+# "Importar horarios" por foto do papel (leitura por IA - Claude). Sem a chave a opcao de foto
+# some da tela e o envio de foto responde que nao esta disponivel; planilha e texto seguem normais.
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
+HOUR_IMPORT_AI_MODEL = os.getenv("HOUR_IMPORT_AI_MODEL", "claude-opus-5-5").strip() or "claude-opus-5-5"
+# Segundos de espera pela leitura da foto. Fica abaixo do tempo limite padrao do gunicorn (30 s).
+HOUR_IMPORT_AI_TIMEOUT = float(os.getenv("HOUR_IMPORT_AI_TIMEOUT", "25") or 25)
+
 app_base_host = (urlparse(APP_BASE_URL).hostname or "").strip() if APP_BASE_URL else ""
 is_remote_host = bool(app_base_host and app_base_host not in {"localhost", "127.0.0.1"})
 if DEBUG and is_remote_host and not ALLOW_DEBUG_IN_REMOTE:

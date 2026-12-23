@@ -3,6 +3,8 @@
 # ._shared; this file only holds the views for its own audience.
 from ._shared import *  # noqa: F401,F403
 from accounts.push import push_enabled
+from timeclock import hour_import as hi
+from timeclock.import_views import TOO_BIG_MESSAGE, import_link_for, reject_oversized_upload
 
 # Grace period before nudging the MEI about a report the client hasn't
 # opened yet - avoids a false-urgency alert right after sending it.
@@ -442,6 +444,8 @@ def mei_history(request):
         "summary_estimated_value_brl": _format_brl(total_estimated_value.quantize(Decimal("0.01"))),
         "summary_total_days_complete": total_days_complete,
         "summary_total_days_incomplete": total_days_incomplete,
+        # Link discreto de "Importar horarios" enquanto o cliente ainda tem dias vazios do primeiro uso.
+        "import_url": import_link_for(selected_contract),
     }
     return render(request, "accounts/mei_history.html", context)
 
@@ -908,6 +912,7 @@ def mei_contract(request):
             "service_requests_url": reverse("service_request_list"),
             "new_service_url": reverse("service_job_create"),
             "edit_url": reverse("mei_client_edit", args=[contract.id]),
+            "import_url": import_link_for(contract) if contract_is_operational(contract) else None,
         }
         client_rows.append(row)
         if active_contract and contract.id == active_contract.id:
@@ -956,17 +961,49 @@ def mei_service_report_prepare(request, contract_id):
 
 
 @login_required
+@reject_oversized_upload
 def mei_client_create(request):
     denied = _redirect_if_not_mei(request)
     if denied:
         return denied
 
-    if request.method == "POST":
+    import_error = ""
+    import_file_lost = False
+    posted_text = ""
+    if getattr(request, "import_too_big", False):
+        # Envio grande demais: nem le o corpo. Mostra o formulario de novo com o aviso.
+        form = MEIClientForm(user=request.user, initial={"start_date": timezone.localdate()})
+        import_error = TOO_BIG_MESSAGE
+    elif request.method == "POST":
         form = MEIClientForm(request.POST, user=request.user)
-        if form.is_valid():
+        # Secao opcional "Ja trabalha para este cliente? Importe as horas que voce anotou".
+        uploads = {
+            "sheet": request.FILES.get("import_sheet"),
+            "text": (request.POST.get("import_text") or "")[: hi.MAX_TEXT_CHARS + 1],
+            "photo": request.FILES.get("import_photo"),
+        }
+        posted_text = uploads["text"]
+        import_source = None
+        try:
+            import_source = hi.check_inputs(**uploads)
+        except hi.ImportInputError as exc:
+            import_error = str(exc)
+        if form.is_valid() and not import_error:
             is_first_client = not Employee.objects.filter(user=request.user).exists()
             contract = form.save()
             track(request.user, CLIENT_CREATED, is_first=is_first_client)
+            if import_source:
+                try:
+                    draft = hi.create_draft(owner=request.user, contract=contract, **uploads)
+                except hi.ImportInputError as exc:
+                    messages.warning(
+                        request,
+                        f"Cliente cadastrado. Não foi possível ler os horários enviados: {exc} "
+                        "Tente de novo nesta tela.",
+                    )
+                    return redirect(f"{reverse('hour_import_start')}?contract={contract.id}")
+                messages.success(request, "Cliente cadastrado. Agora confira os horários importados antes de salvar.")
+                return redirect("hour_import_preview", import_id=draft.id)
             if is_first_client:
                 # Primeiro cliente: leva direto ao registro de horario, que e o
                 # proximo passo do onboarding, em vez de parar na lista de clientes.
@@ -975,6 +1012,8 @@ def mei_client_create(request):
             messages.success(request, "Cliente cadastrado com sucesso.")
             return redirect(f"{reverse('mei_contract')}?contract={contract.id}")
         messages.error(request, "Revise os campos destacados antes de salvar.")
+        # Arquivo enviado nao volta para o formulario (limite do navegador): pede para enviar de novo.
+        import_file_lost = bool(uploads["sheet"] or uploads["photo"])
     else:
         form = MEIClientForm(user=request.user, initial={"start_date": timezone.localdate()})
 
@@ -985,6 +1024,11 @@ def mei_client_create(request):
             "form": form,
             "mode": "create",
             "title": "Adicionar cliente",
+            "import_error": import_error,
+            "import_file_lost": import_file_lost,
+            "import_open": bool(import_error or import_file_lost or posted_text.strip()),
+            "posted_text": posted_text,
+            "photo_enabled": hi.photo_import_enabled(),
         },
     )
 
