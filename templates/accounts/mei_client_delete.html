@@ -1,0 +1,36 @@
+{% extends "accounts/base.html" %}
+{% block title %}Excluir cliente{% endblock %}
+{% block page_title %}Excluir cliente{% endblock %}
+
+{% block content %}
+<section class="panel" style="max-width:640px;display:grid;gap:14px">
+  <h1 style="margin:0;font-size:22px">Excluir “{{ contract.company.name }}”?</h1>
+  {% if needs_name %}
+    <p style="margin:0">Este cliente tem registros. Ao excluir, eles serão apagados <strong>de forma permanente</strong>:</p>
+    <ul style="margin:0;padding-left:20px;line-height:1.7">
+      {% if usage.punches %}<li>{{ usage.punches }} horário{{ usage.punches|pluralize:"s" }} registrado{{ usage.punches|pluralize:"s" }}</li>{% endif %}
+      {% if usage.jobs %}<li>{{ usage.jobs }} serviço{{ usage.jobs|pluralize:"s" }}</li>{% endif %}
+      {% if usage.requests %}<li>{{ usage.requests }} pedido{{ usage.requests|pluralize:"s" }} de serviço</li>{% endif %}
+      {% if usage.reports %}<li>{{ usage.reports }} relatório{{ usage.reports|pluralize:"s" }} de horas</li>{% endif %}
+      {% if usage.imports %}<li>{{ usage.imports }} importaç{{ usage.imports|pluralize:"ão,ões" }} de horários</li>{% endif %}
+    </ul>
+    <p style="margin:0;color:var(--color-text-muted);font-size:14px">Relatórios de serviço escritos continuam guardados. Não é possível desfazer a exclusão.</p>
+  {% else %}
+    <p style="margin:0">Este cliente não tem horários, serviços nem relatórios. Ele sairá da sua lista de clientes.</p>
+  {% endif %}
+  <form method="post" style="display:grid;gap:12px">
+    {% csrf_token %}
+    {% if needs_name %}
+      <div class="field">
+        <label for="confirm_name">Para confirmar, digite o nome do cliente: <strong>{{ contract.company.name }}</strong></label>
+        <input id="confirm_name" name="confirm_name" autocomplete="off" required>
+        {% if error %}<p class="error" role="alert" style="margin:6px 0 0">{{ error }}</p>{% endif %}
+      </div>
+    {% endif %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn danger" type="submit">Excluir cliente{% if needs_name %} e registros{% endif %}</button>
+      <a class="btn" href="{% url 'mei_client_edit' contract.id %}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -147,6 +147,12 @@
           <a class="btn" href="{% url 'mei_contract' %}">Cancelar</a>
         </footer>
       </form>
+      {% if mode == "edit" and contract %}
+        <div class="client-form-delete" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <span style="color:var(--color-text-muted);font-size:14px">Cadastrou por engano ou não atende mais este cliente?</span>
+          <a class="btn danger" href="{% url 'mei_client_delete' contract.id %}">Excluir cliente</a>
+        </div>
+      {% endif %}
     </section>
   </div>
 {% endblock %}
