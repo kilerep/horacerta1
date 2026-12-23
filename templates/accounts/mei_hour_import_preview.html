@@ -1,0 +1,157 @@
+{% extends "accounts/base.html" %}
+{% block title %}Conferir importação{% endblock %}
+{% block page_title %}Conferir importação{% endblock %}
+
+{% block content %}
+  <style>
+    .hp-page{display:grid;gap:14px}
+    .hp-panel{border:1px solid var(--border);border-radius:var(--radius);padding:16px;background:var(--gradient-panel);box-shadow:var(--shadow-soft);min-width:0}
+    .hp-head h1{margin:0;font-size:clamp(21px,4vw,28px);line-height:1.15}
+    .hp-head p{margin:8px 0 0;color:var(--muted);line-height:1.5;max-width:760px}
+    .hp-notice{border:1px solid var(--warning-border);background:var(--warning-bg);color:var(--warning-text);border-radius:12px;padding:10px 12px;font-size:14px}
+    .hp-notice.ok{border-color:var(--success-border);background:var(--success-bg);color:var(--success-text)}
+    .hp-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+    .hp-card{border:1px solid var(--color-border);border-radius:12px;padding:10px;min-width:0}
+    .hp-card .k{font-size:12px;color:var(--muted)}
+    .hp-card .v{margin-top:4px;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+    .hp-rows{display:grid;gap:8px;margin-top:12px}
+    .hp-row{display:grid;grid-template-columns:150px minmax(170px,1.2fr) minmax(140px,1fr) 92px minmax(150px,1fr) auto;gap:8px;align-items:start;border:1px solid var(--color-border);border-radius:12px;padding:10px}
+    .hp-row.is-refused{border-color:var(--danger-border)}
+    .hp-row.is-incomplete{border-color:var(--warning-border)}
+    .hp-row.is-head{border:0;padding:0 10px;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--muted)}
+    .hp-row input[type=date],.hp-row input[type=text]{width:100%;border:1px solid var(--field-border);border-radius:10px;padding:9px 10px;background:var(--field-bg);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
+    .hp-row input:focus{outline:none;border-color:var(--border-brand);box-shadow:var(--focus-ring)}
+    .hp-weekday,.hp-source{display:block;margin-top:4px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+    .hp-total{font-size:17px;font-weight:900;font-variant-numeric:tabular-nums;padding-top:8px}
+    .hp-status{display:inline-flex;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;border:1px solid var(--success-border);background:var(--success-bg);color:var(--success-text)}
+    .hp-status.incompleto{border-color:var(--warning-border);background:var(--warning-bg);color:var(--warning-text)}
+    .hp-status.recusado{border-color:var(--danger-border);background:var(--danger-bg);color:var(--danger-text)}
+    .hp-reason{display:block;margin-top:4px;font-size:12px;line-height:1.4;color:var(--muted)}
+    .hp-remove{display:flex;align-items:center;gap:6px;min-height:40px;font-size:13px;cursor:pointer;white-space:nowrap}
+    .hp-label{display:none;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+    .hp-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+    .hp-actions .spacer{flex:1}
+    .hp-warn{font-size:13px;color:var(--muted);line-height:1.5;margin:10px 0 0}
+    @media (max-width:900px){
+      .hp-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .hp-row{grid-template-columns:1fr 1fr}
+      .hp-row.is-head{display:none}
+      .hp-row .c-times,.hp-row .c-note{grid-column:1 / -1}
+      .hp-row .hp-total{padding-top:2px}
+      .hp-label{display:block}
+      .hp-actions .btn{width:100%;justify-content:center}
+      .hp-actions .spacer{display:none}
+    }
+  </style>
+
+  <div class="hp-page">
+    <section class="hp-panel hp-head">
+      <h1>Conferir horários de {{ contract.company.name }}</h1>
+      <p>Confira cada dia. Corrija a data ou os horários, remova o que não deve entrar e toque em <strong>Atualizar prévia</strong> para ver os totais de novo. Só os dias marcados como OK ou Incompleto serão salvos.</p>
+      {% if notice %}<p class="hp-notice{% if notice == 'Prévia atualizada.' %} ok{% endif %}" role="status" style="margin-top:10px;">{{ notice }}</p>{% endif %}
+      <div class="hp-summary">
+        <div class="hp-card"><div class="k">Dias que vão entrar</div><div class="v">{{ summary.accepted_days }}</div></div>
+        <div class="hp-card"><div class="k">Horários</div><div class="v">{{ summary.accepted_punches }}</div></div>
+        <div class="hp-card"><div class="k">Total de horas</div><div class="v">{{ summary.total_hhmm }}</div></div>
+        <div class="hp-card"><div class="k">Dias recusados</div><div class="v">{{ summary.refused_days }}</div></div>
+      </div>
+      {% if window.is_open %}
+        <p class="hp-warn">Período aceito para este cliente: de {{ window.floor|date:"d/m/Y" }} a {{ window.ceiling|date:"d/m/Y" }}, só dias sem horário e fora de relatórios já gerados.</p>
+      {% else %}
+        <p class="hp-warn">Este cliente não tem mais dias que possam ser importados.</p>
+      {% endif %}
+      {% if summary.incomplete_days %}<p class="hp-warn">{{ summary.incomplete_days }} dia(s) com número ímpar de horários ficarão como incompletos, como acontece no registro normal.</p>{% endif %}
+      {% if summary.start_will_change %}<p class="hp-warn">Ao salvar, o início do atendimento com este cliente passa para {{ summary.first_day|date:"d/m/Y" }}.</p>{% endif %}
+    </section>
+
+    <form method="post" class="hp-panel" data-hp-form>
+      {% csrf_token %}
+      <input type="hidden" name="row_count" value="{{ rows|length|add:1 }}" data-hp-count>
+      <input type="hidden" name="signature" value="{{ summary.signature }}">
+
+      <div class="hp-rows" data-hp-rows>
+        <div class="hp-row is-head" aria-hidden="true"><span>Data</span><span>Horários</span><span>Observação</span><span>Total</span><span>Situação</span><span></span></div>
+        {% for row in rows %}
+          <div class="hp-row{% if row.status == 'recusado' %} is-refused{% elif row.status == 'incompleto' %} is-incomplete{% endif %}">
+            <input type="hidden" name="row-{{ forloop.counter0 }}-line" value="{{ row.line }}">
+            <div>
+              <label class="hp-label" for="row-{{ forloop.counter0 }}-date">Data</label>
+              <input id="row-{{ forloop.counter0 }}-date" type="date" name="row-{{ forloop.counter0 }}-date" value="{{ row.date }}" aria-label="Data">
+              {% if row.weekday %}<span class="hp-weekday">{{ row.weekday }}</span>{% endif %}
+            </div>
+            <div class="c-times">
+              <label class="hp-label" for="row-{{ forloop.counter0 }}-times">Horários</label>
+              <input id="row-{{ forloop.counter0 }}-times" type="text" inputmode="numeric" name="row-{{ forloop.counter0 }}-times" value="{{ row.times_field }}" placeholder="08:00 12:00 13:00 17:00" aria-label="Horários" maxlength="200">
+              {% if row.source %}<span class="hp-source">Anotado: {{ row.source }}</span>{% endif %}
+            </div>
+            <div class="c-note">
+              <label class="hp-label" for="row-{{ forloop.counter0 }}-note">Observação</label>
+              <input id="row-{{ forloop.counter0 }}-note" type="text" name="row-{{ forloop.counter0 }}-note" value="{{ row.note }}" maxlength="200" aria-label="Observação">
+            </div>
+            <div class="hp-total" aria-label="Total do dia">{% if row.accepted %}{{ row.total_hhmm }}{% else %}-{% endif %}</div>
+            <div class="c-status">
+              <span class="hp-status {{ row.status }}">{{ row.status_label }}</span>
+              {% if row.reason %}<span class="hp-reason">{{ row.reason }}</span>{% endif %}
+              {% for warning in row.warnings %}<span class="hp-reason">{{ warning }}</span>{% endfor %}
+            </div>
+            <label class="hp-remove"><input type="checkbox" name="row-{{ forloop.counter0 }}-remove" value="1"> Remover</label>
+          </div>
+        {% endfor %}
+        <div class="hp-row" data-hp-blank>
+          <div>
+            <label class="hp-label" for="row-{{ rows|length }}-date">Data</label>
+            <input id="row-{{ rows|length }}-date" type="date" name="row-{{ rows|length }}-date" aria-label="Data de um dia novo">
+            <span class="hp-weekday">Adicionar dia</span>
+          </div>
+          <div class="c-times">
+            <label class="hp-label" for="row-{{ rows|length }}-times">Horários</label>
+            <input id="row-{{ rows|length }}-times" type="text" inputmode="numeric" name="row-{{ rows|length }}-times" placeholder="08:00 12:00" aria-label="Horários do dia novo" maxlength="200">
+          </div>
+          <div class="c-note">
+            <label class="hp-label" for="row-{{ rows|length }}-note">Observação</label>
+            <input id="row-{{ rows|length }}-note" type="text" name="row-{{ rows|length }}-note" maxlength="200" aria-label="Observação do dia novo">
+          </div>
+          <div class="hp-total">-</div>
+          <div class="c-status"><span class="hp-reason">Preencha e toque em Atualizar prévia.</span></div>
+          <span></span>
+        </div>
+      </div>
+
+      <p class="hp-warn">Depois de salvos, os horários importados não podem ser editados. Se algo sair errado, você pode desfazer a importação inteira em até 24 horas, desde que nenhum relatório gerado inclua esses dias.</p>
+      <div class="hp-actions">
+        <button class="btn" type="submit" name="action" value="update" data-loading-text="Conferindo...">Atualizar prévia</button>
+        <button class="btn primary" type="submit" name="action" value="confirm" data-loading-text="Salvando..."{% if not summary.accepted_days %} disabled{% endif %}>Salvar {{ summary.accepted_days }} dia(s) importado(s)</button>
+        <span class="spacer"></span>
+        <button class="btn" type="submit" name="action" value="discard">Descartar importação</button>
+      </div>
+    </form>
+  </div>
+  <script>
+    (function () {
+      // Evita envio duplo sem perder qual botão foi tocado (o servidor também recusa confirmar duas vezes).
+      var form = document.querySelector("[data-hp-form]");
+      if (!form) return;
+      form.addEventListener("submit", function (event) {
+        if (form.dataset.sending === "1") { event.preventDefault(); return; }
+        form.dataset.sending = "1";
+        var clicked = event.submitter;
+        setTimeout(function () {
+          form.querySelectorAll("button[type=submit]").forEach(function (button) {
+            button.disabled = true;
+            if (button === clicked && button.getAttribute("data-loading-text")) button.textContent = button.getAttribute("data-loading-text");
+          });
+        }, 0);
+      });
+      var initiallyDisabled = [];
+      form.querySelectorAll("button[type=submit]").forEach(function (button) {
+        if (button.disabled) initiallyDisabled.push(button);
+      });
+      window.addEventListener("pageshow", function () {
+        form.dataset.sending = "0";
+        form.querySelectorAll("button[type=submit]").forEach(function (button) {
+          button.disabled = initiallyDisabled.indexOf(button) !== -1;
+        });
+      });
+    })();
+  </script>
+{% endblock %}

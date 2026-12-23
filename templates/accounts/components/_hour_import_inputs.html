@@ -1,0 +1,65 @@
+{# Formas de enviar os horários anotados: planilha, texto colado e foto (só com a leitura por IA ligada). #}
+<div class="hi-inputs" data-hi-tabs>
+  <div class="hi-tabs" role="tablist" aria-label="Como você quer enviar os horários">
+    <button type="button" class="hi-tab is-active" role="tab" aria-selected="true" data-hi-tab="texto">Colar texto</button>
+    <button type="button" class="hi-tab" role="tab" aria-selected="false" data-hi-tab="planilha">Planilha</button>
+    {% if photo_enabled %}<button type="button" class="hi-tab" role="tab" aria-selected="false" data-hi-tab="foto">Foto do papel</button>{% endif %}
+  </div>
+
+  <div class="hi-pane" role="tabpanel" data-hi-pane="texto">
+    <label class="hi-label" for="hi-text">Cole o que você anotou no bloco de notas ou no WhatsApp</label>
+    <textarea id="hi-text" name="import_text" rows="7" maxlength="20000" class="hi-textarea" placeholder="05/12 08:00 12:00 13:00 17:00&#10;06/12 8h às 12h&#10;09/12 08:00-12:00 13:00-18:00 reunião no cliente">{{ posted_text }}</textarea>
+    <small class="hi-hint">Uma linha por dia: a data e depois os horários de entrada e saída. Pode escrever 8h, 08h00, 8:00 às 12:00 ou separar com traço. O que vier depois do último horário vira observação.</small>
+  </div>
+
+  <div class="hi-pane" role="tabpanel" data-hi-pane="planilha">
+    <label class="hi-label" for="hi-sheet">Planilha preenchida (.xlsx ou .csv, até 2 MB)</label>
+    <input id="hi-sheet" type="file" name="import_sheet" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="hi-file">
+    <small class="hi-hint"><a href="{% url 'hour_import_template' %}">Baixar planilha modelo</a>: uma linha por dia, com até três pares de entrada e saída. Apague a linha de exemplo antes de enviar.</small>
+  </div>
+
+  {% if photo_enabled %}
+    <div class="hi-pane" role="tabpanel" data-hi-pane="foto">
+      <label class="hi-label" for="hi-photo">Foto das anotações (JPG, PNG ou WEBP, até 8 MB)</label>
+      <input id="hi-photo" type="file" name="import_photo" accept="image/jpeg,image/png,image/webp" capture="environment" class="hi-file">
+      <small class="hi-hint">A foto é lida automaticamente e vira uma prévia para você conferir dia a dia. Nada é salvo sem a sua confirmação, e a foto não fica guardada depois da leitura.</small>
+    </div>
+  {% endif %}
+  <small class="hi-hint hi-one">Use só uma das formas por vez. Você confere tudo antes de salvar.</small>
+</div>
+<style>
+  .hi-inputs{display:grid;gap:10px}
+  .hi-tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .hi-tab{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--color-border);background:transparent;color:var(--text);font:inherit;font-weight:800;cursor:pointer}
+  .hi-tab.is-active{border-color:var(--color-primary);background:var(--color-primary-soft);color:var(--color-text-strong)}
+  .hi-tab:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+  .hi-pane{display:grid;gap:6px}
+  .hi-inputs.js-tabs .hi-pane[hidden]{display:none}
+  .hi-label{font-size:12px;font-weight:900;color:var(--color-text-strong)}
+  .hi-textarea,.hi-file{width:100%;border:1px solid var(--field-border);border-radius:12px;padding:11px 12px;background:var(--field-bg);color:var(--text);font:inherit}
+  .hi-textarea{font-variant-numeric:tabular-nums;min-height:150px;resize:vertical}
+  .hi-textarea:focus,.hi-file:focus{outline:none;border-color:var(--border-brand);box-shadow:var(--focus-ring)}
+  .hi-hint{color:var(--muted);font-size:12px;line-height:1.45}
+  .hi-hint a{color:var(--color-primary);font-weight:800}
+</style>
+<script>
+  (function () {
+    var root = document.querySelector("[data-hi-tabs]");
+    if (!root) return;
+    root.classList.add("js-tabs");
+    var tabs = root.querySelectorAll("[data-hi-tab]");
+    var panes = root.querySelectorAll("[data-hi-pane]");
+    function show(name) {
+      tabs.forEach(function (tab) {
+        var on = tab.getAttribute("data-hi-tab") === name;
+        tab.classList.toggle("is-active", on);
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      panes.forEach(function (pane) { pane.hidden = pane.getAttribute("data-hi-pane") !== name; });
+    }
+    tabs.forEach(function (tab) {
+      tab.addEventListener("click", function () { show(tab.getAttribute("data-hi-tab")); });
+    });
+    show("texto");
+  })();
+</script>
